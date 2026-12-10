@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+backend/instance/
+backend/uploads/
+*.db
+*.sqlite3
+.env
+.env.local
+node_modules/
+frontend/build/
+/sample.fastq
