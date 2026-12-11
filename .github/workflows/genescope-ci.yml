@@ -53,7 +53,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24.15.0'
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -67,7 +67,11 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: |
+          npm install -g npm@11.12.1
+          node -v
+          npm -v
+          npm ci
 
       - name: Build React frontend
         env:
@@ -89,4 +93,6 @@ jobs:
           name: GeneScope-Android-APK
           path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+
 
