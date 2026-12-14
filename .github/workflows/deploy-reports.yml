@@ -1,0 +1,94 @@
+name: Master QA and Security Portal
+
+on:
+  workflow_run:
+    workflows: ["Appium QA"]
+    types: [completed]
+    branches: [genescope-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  generate-portal:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: genescope-v2
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare report directories
+        run: mkdir -p portal/reports/latest
+
+      - name: Collect latest reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for artifact in \
+            Unit-Test-Report \
+            Selenium-QA-Reports \
+            Backend-API-Reports \
+            Passive-Security-Reports \
+            Security-Review-Reports \
+            k6-Performance-Reports \
+            Mobile-Automation-Reports
+          do
+            run_id=$(gh api \
+              "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${artifact}&per_page=100" \
+              --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "genescope-v2")] | sort_by(.created_at) | last | .workflow_run.id // empty')
+
+            if [ -n "$run_id" ]; then
+              gh run download "$run_id" \
+                --repo "$GITHUB_REPOSITORY" \
+                --name "$artifact" \
+                --dir "portal/reports/latest/$artifact"
+            else
+              echo "No artifact found: $artifact"
+            fi
+          done
+
+      - name: Remove potentially sensitive reports
+        run: |
+          rm -rf portal/reports/latest/Security-Review-Reports
+          rm -rf portal/reports/latest/Passive-Security-Reports
+          rm -rf portal/reports/latest/Mobile-Automation-Reports/screenshots
+          find portal -type f -name "*.log" -delete
+
+      - name: Generate QA dashboard
+        run: python qa/portal/generate_portal.py
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload portal
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: portal
+
+  deploy-portal:
+    needs: generate-portal
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy portal
+        id: deployment
+        uses: actions/deploy-pages@v4
