@@ -1,9 +1,7 @@
 name: Master QA and Security Portal
 
 on:
-  workflow_run:
-    workflows: ["Appium QA"]
-    types: [completed]
+  push:
     branches: [genescope-v2]
   workflow_dispatch:
 
@@ -43,8 +41,6 @@ jobs:
             Unit-Test-Report \
             Selenium-QA-Reports \
             Backend-API-Reports \
-            Passive-Security-Reports \
-            Security-Review-Reports \
             k6-Performance-Reports \
             Mobile-Automation-Reports
           do
@@ -62,12 +58,15 @@ jobs:
             fi
           done
 
-      - name: Remove potentially sensitive reports
+      - name: Remove potentially sensitive files
         run: |
-          rm -rf portal/reports/latest/Security-Review-Reports
-          rm -rf portal/reports/latest/Passive-Security-Reports
-          rm -rf portal/reports/latest/Mobile-Automation-Reports/screenshots
-          find portal -type f -name "*.log" -delete
+          find portal -type f \
+            ! -name "api-results.xml" \
+            ! -name "selenium-results.xml" \
+            ! -name "mobile-results.xml" \
+            ! -name "k6-results.json" \
+            ! -name "unit-test-report.txt" \
+            -delete
 
       - name: Generate QA dashboard
         run: python qa/portal/generate_portal.py
