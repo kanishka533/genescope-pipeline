@@ -1,0 +1,76 @@
+name: k6 Load QA
+
+on:
+  push:
+    branches: [genescope-v2]
+  pull_request:
+    branches: [genescope-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load-testing:
+    runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: "sqlite:///:memory:"
+      JWT_SECRET_KEY: "isolated-load-testing-key-only"
+      BASE_URL: "http://127.0.0.1:5000"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Prepare reports
+        run: mkdir -p qa/reports
+
+      - name: Start isolated backend
+        run: |
+          cd backend
+          gunicorn --workers 2 --threads 4 --bind 127.0.0.1:5000 app:app > ../qa/reports/backend.log 2>&1 &
+
+      - name: Verify backend
+        run: |
+          for i in {1..30}; do
+            if curl -fsS "$BASE_URL/"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Setup k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Execute load testing
+        run: |
+          set -o pipefail
+          k6 run qa/k6/load-test.js 2>&1 | tee qa/reports/k6-execution.txt
+
+      - name: Publish execution summary
+        if: always()
+        run: |
+          echo "## k6 Load Testing" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f qa/reports/k6-execution.txt ]; then
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat qa/reports/k6-execution.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload performance reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-Performance-Reports
+          path: qa/reports/
+          retention-days: 30
