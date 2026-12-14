@@ -1,0 +1,86 @@
+name: Appium QA
+
+on:
+  push:
+    branches: [genescope-v2]
+  pull_request:
+    branches: [genescope-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install -r qa/appium/requirements.txt
+
+      - name: Build Android application
+        working-directory: frontend
+        env:
+          REACT_APP_API_URL: https://genescope-pipeline.onrender.com
+        run: |
+          npm install -g npm@11.12.1
+          npm ci
+          npm run build
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Install Appium
+        run: |
+          npm install -g appium@2.19.0
+          appium driver install uiautomator2@4.2.9
+
+      - name: Prepare reports
+        run: mkdir -p qa/reports/screenshots
+
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run Android emulator and Appium tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            appium > qa/reports/appium.log 2>&1 &
+            timeout 60 bash -c 'until curl -fsS http://127.0.0.1:4723/status; do sleep 2; done'
+            python -m pytest qa/appium -v --html=qa/reports/mobile-report.html --self-contained-html --junitxml=qa/reports/mobile-results.xml
+
+      - name: Upload mobile automation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mobile-Automation-Reports
+          path: qa/reports/
+          retention-days: 30
