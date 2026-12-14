@@ -1,0 +1,54 @@
+name: Passive Security QA
+
+on:
+  push:
+    branches: [genescope-v2]
+  pull_request:
+    branches: [genescope-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  passive-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      BASE_URL: https://genescope-pipeline-1.onrender.com
+      API_URL: https://genescope-pipeline.onrender.com
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run passive security scan
+        run: |
+          mkdir -p qa/reports
+          set -o pipefail
+          python qa/security/passive_scan.py \
+            2>&1 | tee qa/reports/security-execution.txt
+
+      - name: Publish security summary
+        if: always()
+        run: |
+          if [ -f qa/reports/passive-security.md ]; then
+            cat qa/reports/passive-security.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Passive-Security-Reports
+          path: qa/reports/
+          retention-days: 30
