@@ -1,0 +1,50 @@
+name: Selenium QA
+
+on:
+  push:
+    branches: [genescope-v2]
+  pull_request:
+    branches: [genescope-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selenium-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      BASE_URL: https://genescope-pipeline-1.onrender.com
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r qa/selenium/requirements.txt
+
+      - name: Verify Chrome
+        run: google-chrome --version
+
+      - name: Run Selenium tests
+        run: |
+          mkdir -p qa/reports
+          python -m pytest qa/selenium -v -n 2 \
+            --html=qa/reports/selenium-report.html \
+            --self-contained-html \
+            --junitxml=qa/reports/selenium-results.xml
+
+      - name: Upload Selenium reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Selenium-QA-Reports
+          path: qa/reports/
+          retention-days: 30
