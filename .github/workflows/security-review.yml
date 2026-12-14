@@ -1,0 +1,82 @@
+name: Security Review
+
+on:
+  push:
+    branches: [genescope-v2]
+  pull_request:
+    branches: [genescope-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install security tools
+        run: pip install semgrep pip-audit
+
+      - name: Create report directory
+        run: mkdir -p qa/reports
+
+      - name: Semgrep source code scan
+        run: |
+          semgrep scan \
+            --config p/python \
+            --config p/flask \
+            --json \
+            --output qa/reports/semgrep-report.json \
+            backend
+
+      - name: Python dependency audit
+        if: always()
+        run: |
+          pip-audit \
+            -r backend/requirements.txt \
+            --format json \
+            --output qa/reports/python-audit.json
+
+      - name: Gitleaks secret scanning
+        if: always()
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git /repo \
+            --redact \
+            --report-format json \
+            --report-path /repo/qa/reports/gitleaks.json
+
+      - name: Setup Node
+        if: always()
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+
+      - name: Frontend dependency audit
+        if: always()
+        run: |
+          cd frontend
+          npm audit --json --audit-level=critical \
+            > ../qa/reports/npm-audit.json
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Security-Review-Reports
+          path: qa/reports/
+          retention-days: 30
