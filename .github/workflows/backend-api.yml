@@ -1,0 +1,52 @@
+name: Backend API Testing
+
+on:
+  push:
+    branches: [genescope-v2]
+  pull_request:
+    branches: [genescope-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      DATABASE_URL: "sqlite:///:memory:"
+      JWT_SECRET_KEY: "isolated-qa-test-key-not-for-production"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install -r backend/requirements.txt
+          pip install pytest pytest-html
+
+      - name: Run Backend API tests
+        run: |
+          mkdir -p qa/reports
+          set -o pipefail
+          python -m pytest qa/api -v \
+            --html=qa/reports/api-report.html \
+            --self-contained-html \
+            --junitxml=qa/reports/api-results.xml \
+            2>&1 | tee qa/reports/api-execution.txt
+
+      - name: Upload API testing reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Backend-API-Reports
+          path: qa/reports/
+          retention-days: 30
