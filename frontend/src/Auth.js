@@ -1,7 +1,7 @@
-
 import React, { useState } from "react";
 import { FaDna, FaEnvelope, FaLock, FaUser } from "react-icons/fa";
 import API from "./api";
+import InstallApp from "./InstallApp";
 import "./Auth.css";
 
 function Auth({ onLogin }) {
@@ -157,6 +157,8 @@ function Auth({ onLogin }) {
             {isLogin ? "Register" : "Sign In"}
           </button>
         </div>
+
+        <InstallApp />
 
         <div className="auth-footer">
           GeneScope Pipeline 2.0 | Genomic Intelligence

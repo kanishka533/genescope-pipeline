@@ -1,0 +1,53 @@
+.install-app-card {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 20px 0;
+  text-align: center;
+  color: #0f172a;
+}
+
+.install-app-card h3 {
+  font-size: 18px;
+  margin: 0 0 10px;
+  color: #0369a1;
+}
+
+.install-app-card p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.install-app-qr {
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 12px;
+  width: fit-content;
+  margin: 15px auto;
+}
+
+.install-app-hint {
+  color: #64748b;
+}
+
+.install-app-button {
+  display: block;
+  background: #0284c7;
+  color: #ffffff !important;
+  padding: 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-weight: 600;
+  margin: 12px 0;
+  transition: background 0.2s;
+}
+
+.install-app-button:hover {
+  background: #0369a1;
+}
+
+.install-app-card small {
+  color: #64748b;
+  font-size: 11px;
+}
