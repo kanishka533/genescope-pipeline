@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Excel dependencies
+        run: pip install openpyxl==3.1.5
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -74,6 +77,9 @@ jobs:
       - name: Generate QA dashboard
         run: python qa/portal/generate_portal.py
 
+      - name: Generate Excel reports
+        run: python qa/portal/generate_excel.py
+
       - name: Build React application
         working-directory: frontend
         env:
@@ -90,16 +96,37 @@ jobs:
           cp -a frontend/build/. portal/app/
           touch portal/.nojekyll
 
-      - name: Add application link to portal
+      - name: Add application and Excel download links
         run: |
           python - <<'PY'
           from pathlib import Path
+          import html
+
           p = Path("portal/index.html")
           content = p.read_text(encoding="utf-8")
+
           content = content.replace(
               "<h2>Application</h2>",
               '<h2>Application</h2><a href="./app/">Open GitHub Pages Application</a>'
           )
+
+          links = ["<section><h2>Download Excel Reports</h2>"]
+
+          for file in sorted(Path("portal/reports/excel").glob("*.xlsx")):
+              path = file.relative_to("portal").as_posix()
+              name = file.stem.replace("_", " ")
+              links.append(
+                  f'<a href="{html.escape(path)}" download>'
+                  f'{html.escape(name)} (.xlsx)</a>'
+              )
+
+          links.append("</section>")
+
+          content = content.replace(
+              "</main>",
+              "".join(links) + "</main>"
+          )
+
           p.write_text(content, encoding="utf-8")
           PY
 
@@ -107,7 +134,15 @@ jobs:
         run: |
           test -f portal/index.html
           test -f portal/app/index.html
-          ls -la portal/app/
+          test -f portal/reports/excel/Master_QA_Report.xlsx
+          ls -lh portal/reports/excel/
+
+      - name: Upload Excel reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: Excel-QA-Reports
+          path: portal/reports/excel/
+          retention-days: 30
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
