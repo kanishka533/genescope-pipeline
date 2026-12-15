@@ -22,13 +22,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: genescope-v2
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
 
       - name: Prepare report directories
         run: mkdir -p portal/reports/latest
@@ -71,10 +74,45 @@ jobs:
       - name: Generate QA dashboard
         run: python qa/portal/generate_portal.py
 
+      - name: Build React application
+        working-directory: frontend
+        env:
+          REACT_APP_API_URL: https://genescope-pipeline.onrender.com
+          PUBLIC_URL: /genescope-pipeline/app
+        run: |
+          npm install -g npm@11.12.1
+          npm ci
+          npm run build
+
+      - name: Include React application
+        run: |
+          mkdir -p portal/app
+          cp -a frontend/build/. portal/app/
+          touch portal/.nojekyll
+
+      - name: Add application link to portal
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("portal/index.html")
+          content = p.read_text(encoding="utf-8")
+          content = content.replace(
+              "<h2>Application</h2>",
+              '<h2>Application</h2><a href="./app/">Open GitHub Pages Application</a>'
+          )
+          p.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Verify build files
+        run: |
+          test -f portal/index.html
+          test -f portal/app/index.html
+          ls -la portal/app/
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload portal
+      - name: Upload portal and application
         uses: actions/upload-pages-artifact@v3
         with:
           path: portal
@@ -88,6 +126,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Deploy portal
+      - name: Deploy portal and application
         id: deployment
         uses: actions/deploy-pages@v4
