@@ -1,9 +1,9 @@
-import React from "react";
+﻿import React from "react";
 import { QRCodeSVG } from "qrcode.react";
 import "./InstallApp.css";
 
 const APK_URL =
-  "https://github.com/kanishka533/genescope-pipeline/releases/download/v2.0.0/app-debug.apk";
+  "https://github.com/kanishka533/genescope-pipeline/releases/download/v3.0.0/GeneScope-v3.0.0.apk";
 
 function InstallApp() {
   return (
@@ -34,7 +34,7 @@ function InstallApp() {
         Download APK
       </a>
 
-      <small>Android • Version 2.0.0</small>
+      <small>Android â€¢ Version 3.0.0</small>
     </div>
   );
 }
